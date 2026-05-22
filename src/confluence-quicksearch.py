@@ -1,5 +1,4 @@
 import argparse
-import ast
 import base64
 import json
 import os
@@ -197,15 +196,38 @@ def convert_to_alfred_items(search_results, args):
 
 
 def create_title(result, args):
-    if "emoji-title-published" in result["content"]["metadata"]["properties"]:
-        emoji = chr(ast.literal_eval('0x'+ result["content"]["metadata"]["properties"]["emoji-title-published"]["value"])) + ' '
-    else:
-        emoji = ''
+    emoji = create_emoji_title_prefix(result)
 
     return "{1}{2}".format(
         result["content"]["space"]["key"], 
         emoji, 
         result["content"]["title"])
+
+
+def create_emoji_title_prefix(result):
+    properties = result.get("content", {}).get("metadata", {}).get("properties", {})
+
+    if "emoji-title-published" not in properties:
+        return ''
+
+    emoji_property = properties["emoji-title-published"]
+    if isinstance(emoji_property, dict):
+        value = str(emoji_property.get("value", ""))
+    else:
+        value = str(emoji_property)
+
+    emoji = ''
+
+    for codepoint in re.findall(r'(?:0x)?([0-9a-fA-F]{2,6})', value):
+        try:
+            emoji += chr(int(codepoint, 16))
+        except ValueError:
+            pass
+
+    if len(emoji) < 1:
+        return ''
+
+    return emoji + ' '
 
 
 def create_subtitle(result, args):
